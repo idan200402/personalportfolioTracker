@@ -1,0 +1,9 @@
+.venv/
+.env
+.idea/
+__pycache__/
+.pytest_cache/
+data/*
+!data/.gitkeep
+*.sqlite3*
+*.log

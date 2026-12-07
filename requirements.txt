@@ -1,0 +1,10 @@
+streamlit>=1.50,<2
+yfinance>=0.2.66,<2
+plotly>=6.0,<7
+openai>=2.0,<3
+pydantic>=2.11,<3
+python-dotenv>=1.1,<2
+pandas>=2.2,<4
+Pillow>=11,<13
+tzdata>=2025.2
+pytest>=8.3,<10
