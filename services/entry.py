@@ -3,8 +3,8 @@ from datetime import datetime
 from decimal import Decimal
 
 from models.extraction import ExtractionResult
-from models.transaction import LOCAL_TZ, Transaction, TransactionType as T
-from services.portfolio import replay, transaction_order
+from models.transaction import LOCAL_TZ, Transaction
+from services.portfolio import replay
 
 
 def resolve_drafts(result: ExtractionResult, existing, source, original_input):
@@ -12,9 +12,10 @@ def resolve_drafts(result: ExtractionResult, existing, source, original_input):
     def order(item):
         try:
             dt = datetime.fromisoformat(item[1].executed_at or "")
-            return dt.replace(tzinfo=LOCAL_TZ).timestamp() if dt.tzinfo is None else dt.timestamp()
+            timestamp = dt.replace(tzinfo=LOCAL_TZ).timestamp() if dt.tzinfo is None else dt.timestamp()
+            return timestamp, 0 if item[1].type == "SPLIT" else 1
         except ValueError:
-            return float("inf")
+            return float("inf"), 1
     ordered = sorted(enumerate(result.transactions), key=order)
     for index, draft in ordered:
         prefix = f"Row {index + 1}"

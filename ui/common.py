@@ -7,7 +7,6 @@ import streamlit as st
 
 from models.transaction import LOCAL_TZ, Transaction
 from services.entry import duplicate_warnings
-from services.portfolio import replay
 
 EDIT_FIELDS = ["ticker", "company_name", "exchange", "type", "executed_at", "time_precision",
                "quantity", "price", "total_value", "fees", "currency", "fx_rate", "split_ratio",

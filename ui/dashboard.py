@@ -116,7 +116,7 @@ def charts(ctx):
         frame = display_frame(contribution)
         frame["sign"] = frame.contribution.apply(lambda v: "Profit" if v >= 0 else "Loss")
         right.plotly_chart(px.bar(frame, x="ticker", y="contribution", color="sign", title="Lifetime P&L contribution by stock · USD",
-                                 color_discrete_map={"Profit": "#21866B", "Loss": "#C84C52"}), width="stretch")
+                                 color_discrete_map={"Profit": "#26A887", "Loss": "#E36772"}), width="stretch")
     if not ctx["transactions"]:
         return
     if ctx["split_issues"]:
@@ -141,6 +141,6 @@ def charts(ctx):
         for title, key in [("Historical holdings market value", "market_value"), ("Cumulative realized P&L", "realized"),
                            ("Historical unrealized P&L", "unrealized"), ("Historical total P&L", "total_pnl")]:
             fig = px.line(frame, x="date", y=key, title=title + " · USD")
-            fig.update_traces(connectgaps=False, line_color="#21756A")
+            fig.update_traces(connectgaps=False)
             st.plotly_chart(fig, width="stretch")
         st.caption("End-of-day transaction reconstruction. Historical prices are unadjusted for splits and dividends; explicit ledger splits are applied once. Prior closes carry over non-trading days; missing initial prices leave gaps. No deposits, withdrawals or cash balances are modeled, so no portfolio return percentage is claimed.")

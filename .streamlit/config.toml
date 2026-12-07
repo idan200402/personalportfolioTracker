@@ -8,8 +8,31 @@ enableXsrfProtection = true
 gatherUsageStats = false
 
 [theme]
+base = "dark"
+font = "sans serif"
+
+[theme.light]
 primaryColor = "#21756A"
 backgroundColor = "#F7F9FB"
 secondaryBackgroundColor = "#FFFFFF"
 textColor = "#172B3A"
-font = "sans serif"
+borderColor = "#D4DEE7"
+chartCategoricalColors = ["#21756A", "#487FC1", "#B77B24", "#9669C9", "#D25769", "#398B99"]
+
+[theme.light.sidebar]
+backgroundColor = "#EDF2F6"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#172B3A"
+
+[theme.dark]
+primaryColor = "#59D3B3"
+backgroundColor = "#0F1722"
+secondaryBackgroundColor = "#1B2838"
+textColor = "#E7EEF6"
+borderColor = "#334155"
+chartCategoricalColors = ["#59D3B3", "#78ACEE", "#E8BB68", "#BA98EE", "#F18C9B", "#6DC6D5"]
+
+[theme.dark.sidebar]
+backgroundColor = "#151F2B"
+secondaryBackgroundColor = "#1D2B3B"
+textColor = "#E7EEF6"

@@ -1,6 +1,5 @@
 import os
 from datetime import datetime
-from pathlib import Path
 
 import streamlit as st
 
@@ -16,7 +15,7 @@ def render():
     st.write(f"Database: `{repo.path.resolve()}`")
     st.write("Reporting currency: USD · Accounting: pooled FIFO · Local timezone: Asia/Jerusalem")
     st.write("OpenAI API key: " + ("configured" if os.getenv("OPENAI_API_KEY") else "not configured · manual entry and dashboard remain available"))
-    st.caption("Put OPENAI_API_KEY in the project's .env file, then restart. The key is never displayed or stored in SQLite. AI model: gpt-5.4-mini. Extraction is sent only when you press its button.")
+    st.caption("Put OPENAI_API_KEY in the project's .env file, then reload the page. The key is never displayed or stored in SQLite. AI model: gpt-5.4-mini. Extraction is sent only when you press its button.")
     st.subheader("Dated valuation exchange rates")
     st.caption("Enter USD per 1 unit of quote currency for the exact price date. Execution FX belongs on each transaction. Historical charts require rates for every foreign price session. No rate is silently carried forward.")
     with st.form("fx"):

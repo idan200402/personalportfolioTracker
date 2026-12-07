@@ -1,11 +1,23 @@
 <!doctype html>
 <html><head><meta charset="utf-8"><style>
-body{margin:0;font:14px system-ui;color:#172B3A} #zone{padding:16px;border:1px dashed #7a969e;border-radius:8px;background:#fff;outline-color:#21756A} button{margin-top:8px;padding:6px 12px;border:1px solid #aaa;border-radius:5px;background:white} #status{font-size:12px;margin-left:10px}
+:root{--text:#172B3A;--surface:#fff;--border:#7a969e;--accent:#21756A;color-scheme:light}
+body{margin:0;font:14px system-ui;color:var(--text);background:transparent} #zone{padding:16px;border:1px dashed var(--border);border-radius:8px;background:var(--surface);outline-color:var(--accent)} button{margin-top:8px;padding:6px 12px;border:1px solid var(--border);border-radius:5px;background:var(--surface);color:var(--text);cursor:pointer} button:focus-visible{outline:2px solid var(--accent);outline-offset:2px} #status{font-size:12px;margin-left:10px}
 </style></head><body>
 <div id="zone" tabindex="0" role="textbox" aria-label="Paste screenshots">Click here, then press Ctrl+V to paste screenshots from your clipboard.</div>
 <button id="clear">Clear pasted images</button><span id="status">No pasted screenshots</span>
 <script>
 let images=[];
+window.addEventListener('message',event=>{
+ if(event.source!==window.parent || event.data.type!=='streamlit:render')return;
+ const theme=event.data.theme;
+ if(!theme)return;
+ const style=document.documentElement.style;
+ style.setProperty('--text',theme.textColor);
+ style.setProperty('--surface',theme.secondaryBackgroundColor);
+ style.setProperty('--border',theme.textColor+'66');
+ style.setProperty('--accent',theme.primaryColor);
+ style.colorScheme=theme.base==='dark'?'dark':'light';
+});
 const send=(type,extra={})=>window.parent.postMessage({isStreamlitMessage:true,type,...extra},'*');
 const update=()=>{document.getElementById('status').textContent=`${images.length} pasted screenshot(s)`;send('streamlit:setComponentValue',{value:images,dataType:'json'});};
 document.getElementById('zone').addEventListener('paste',async e=>{

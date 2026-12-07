@@ -14,6 +14,8 @@ py -m venv .venv
 
 The existing project virtual environment can be reused; skip its creation if it works. If `py` is unavailable, use the installed Python executable to create the environment. Activating the environment is unnecessary.
 
+`requirements-lock.txt` records the tested Windows/Python 3.13 environment. Use `-r requirements-lock.txt` instead of `-r requirements.txt` for those exact versions.
+
 Open **http://127.0.0.1:8501**. The app binds to localhost and disables Streamlit usage telemetry. Stop it with Ctrl+C in its terminal. You can also launch with:
 
 ```powershell
@@ -22,6 +24,8 @@ Open **http://127.0.0.1:8501**. The app binds to localhost and disables Streamli
 .\.venv\Scripts\python.exe -m streamlit run app.py --server.address 127.0.0.1
 ```
 
+For a desktop icon, run `powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\create_desktop_shortcut.ps1` once. Double-click **Portfolio Ledger** on the desktop to start the server in the background and open your browser. An already running server on port 8501 is reused. Closing the browser leaves the local server running; stop its project Python process in Task Manager when needed. Recreate the shortcut if you move the project folder.
+
 Optional AI setup:
 
 ```powershell
@@ -29,7 +33,7 @@ Copy-Item .env.example .env
 notepad .env
 ```
 
-Set `OPENAI_API_KEY=your-key` and restart. The dashboard, accounting, manual entry, CSV and backups work without a key. AI extraction requires API access to **gpt-5.4-mini**. No paid API request is made automatically on launch or refresh.
+Set `OPENAI_API_KEY=your-key` and reload the page. The local `.env` is reread on each application run and overrides an older key in the running process. The dashboard, accounting, manual entry, CSV and backups work without a key. AI extraction requires API access to **gpt-5.4-mini**. No paid API request is made automatically on launch or refresh. Authentication failures, missing model access, exhausted quota and network failures show distinct messages without displaying the key.
 
 ## Daily workflow
 
@@ -41,6 +45,8 @@ Set `OPENAI_API_KEY=your-key` and restart. The dashboard, accounting, manual ent
 6. **Settings:** dated quote FX rates, database backup/restore, configuration status and accounting conventions.
 
 Market prices refresh on a new browser session, ledger change, or **Refresh market data**. Historical data refreshes at most once per UTC date unless forced or the requested history extends earlier. Network failures use persistent cached prices when available and show warnings. Unknown prices leave aggregate market value and P&L unavailable; they never become zero. Daily bars can be delayed or intraday, and are not guaranteed real time. Check the displayed session date, particularly outside trading hours.
+
+**Appearance:** dark mode is the default. Open the top-right app menu and use its appearance control to choose Light, Dark, or the system setting. Both palettes cover navigation, tables, editors, metric cards, charts and the screenshot paste box. A previously saved browser appearance can override the default; select Dark in the menu if needed. If upgrading an already running instance, restart with `launch.bat` and reload the browser to load the new theme configuration.
 
 New tickers are validated as stocks/ETFs through market data before saving. This first validation requires network access; previously validated symbols are cached. Provider outages can therefore block saving a new symbol until validation is possible. There are no OpenAI calls in this validation.
 

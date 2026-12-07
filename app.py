@@ -10,13 +10,15 @@ from ui.dashboard import load_context
 
 
 def main():
-    load_dotenv(Path(__file__).resolve().parent / ".env")
+    # The local file is authoritative and can be corrected while the server runs.
+    load_dotenv(Path(__file__).resolve().parent / ".env", override=True, encoding="utf-8-sig")
     st.set_page_config(page_title="Portfolio Ledger", page_icon="📈", layout="wide")
     st.markdown("<style>[data-testid='stMetricDelta'][style*='color']{font-weight:600} .block-container{padding-top:2rem} </style>", unsafe_allow_html=True)
     repo = Repository(Path(__file__).resolve().parent / "data" / "portfolio.sqlite3")
     with st.sidebar:
         st.title("Portfolio Ledger")
         st.caption("Local. Auditable. Complete.")
+        st.caption("Light / dark mode: open the top-right app menu and choose your appearance.")
         refresh = st.button("Refresh market data", width="stretch")
         st.caption("USD · FIFO · Asia/Jerusalem")
     try:

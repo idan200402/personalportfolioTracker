@@ -8,7 +8,7 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 from models.extraction import DraftTransaction, ExtractionResult
-from services.ai_parser import AIParser
+from services.ai_parser import AIParser, extraction_error_message
 from services.entry import resolve_drafts
 from services.screenshots import prepare_image
 from ui.common import context, preview, stage
@@ -62,7 +62,7 @@ def render():
     st.caption("English or Hebrew · Natural language and Blink screenshots · Review every fact before saving")
     st.info("Only your message, prior extraction draft and the prepared screenshots are sent to OpenAI when you press Extract. Your database and portfolio history are never sent. Screenshots are untrusted source data. Pending, cancelled and rejected orders are excluded.")
     if not os.getenv("OPENAI_API_KEY"):
-        st.warning("No OpenAI API key configured. Add it to .env and restart to enable extraction. Manual entry is available in Transaction History.")
+        st.warning("No OpenAI API key configured. Add it to .env and reload the page to enable extraction. Manual entry is available in Transaction History.")
     message = st.text_area("Describe transactions or answer the clarification questions", placeholder="On December 3, 2026, I bought 10 shares of MSFT at $480 through Blink. Fees were $0.")
     with st.expander("Upload or paste screenshots", expanded=False):
         images, image_valid = screenshot_inputs()
@@ -90,9 +90,9 @@ def render():
             st.session_state.pop("pending", None)
             st.session_state.ai_version = st.session_state.get("ai_version", 0) + 1
             st.rerun()
-        except Exception:
+        except Exception as exc:
             # Do not print SDK exceptions: transport messages may contain sensitive input.
-            st.error("Extraction failed or was refused. Check your API configuration, model access and connection, then retry. No transactions were saved.")
+            st.error(extraction_error_message(exc) + " No transactions were saved.")
     draft = st.session_state.get("ai_draft")
     if draft:
         st.subheader("Extraction draft and clarification")

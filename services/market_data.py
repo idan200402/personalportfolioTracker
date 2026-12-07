@@ -5,7 +5,7 @@ splits to reconstruct actual date-specific per-share prices. Never use Adj Close
 (which also adjusts dividends) with explicit dividend/split ledger events.
 """
 from dataclasses import asdict, dataclass
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, timedelta
 from decimal import Decimal
 from typing import Protocol
 

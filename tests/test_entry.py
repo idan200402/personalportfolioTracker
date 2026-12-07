@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 from types import SimpleNamespace
 
 from models.extraction import DraftTransaction, ExtractionResult
-from services.ai_parser import AIParser, MODEL
+from services.ai_parser import AIParser, MODEL, extraction_error_message
 from services.entry import duplicate_warnings, resolve_drafts
 from tests.test_accounting import tx
 
@@ -70,6 +70,14 @@ def test_duplicate_warnings_include_batch_overlaps_and_references():
     assert duplicate_warnings([tx(), tx()], [])
 
 
+def test_same_timestamp_draft_split_precedes_sale_regardless_of_input_order():
+    sale = draft().model_copy(update={"ticker": "TEST", "type": "SELL", "quantity": "200", "price": "60"})
+    split = draft().model_copy(update={"ticker": "TEST", "type": "SPLIT", "quantity": None,
+        "price": None, "split_ratio": "2", "total_value": "0"})
+    txs, issues = resolve_drafts(ExtractionResult(transactions=[sale, split], questions=[]), [tx()], "natural_language", "split then sell")
+    assert not issues and len(txs) == 2 and txs[0].type == "SPLIT"
+
+
 def test_pending_and_unknown_orders_never_become_ledger_records():
     for status in ("pending", "cancelled", "rejected", "unknown"):
         result = ExtractionResult(transactions=[draft().model_copy(update={"execution_status": status})], questions=[])
@@ -106,3 +114,17 @@ def test_real_sdk_serialization_and_structured_response_with_mock_http():
     assert AIParser(client=client).extract("קניתי עשר מניות") == expected
     assert captured[0]["model"] == MODEL
     assert captured[0]["store"] is False
+
+
+def test_api_error_diagnostics_never_include_credentials_or_raw_sdk_text():
+    import httpx
+    from openai import AuthenticationError, RateLimitError
+    response = httpx.Response(401, request=httpx.Request("POST", "https://api.openai.com/v1/responses"))
+    secret = "sk-test-secret-that-must-never-be-shown"
+    error = AuthenticationError(f"Incorrect API key provided: {secret}", response=response, body={"code": "invalid_api_key"})
+    message = extraction_error_message(error)
+    assert "401" in message and "Replace OPENAI_API_KEY" in message
+    assert secret not in message
+    quota = RateLimitError(secret, response=response, body={"code": "insufficient_quota"})
+    assert "billing" in extraction_error_message(quota)
+    assert secret not in extraction_error_message(quota)

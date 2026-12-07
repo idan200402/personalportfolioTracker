@@ -1,4 +1,4 @@
-streamlit>=1.50,<2
+streamlit>=1.68,<2
 yfinance>=0.2.66,<2
 plotly>=6.0,<7
 openai>=2.0,<3
