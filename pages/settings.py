@@ -4,6 +4,7 @@ from datetime import datetime
 import streamlit as st
 
 from models.transaction import LOCAL_TZ
+from services.ai_parser import MODEL, REASONING_EFFORT
 from ui.common import clear_market, context
 
 
@@ -15,7 +16,7 @@ def render():
     st.write(f"Database: `{repo.path.resolve()}`")
     st.write("Reporting currency: USD · Accounting: pooled FIFO · Local timezone: Asia/Jerusalem")
     st.write("OpenAI API key: " + ("configured" if os.getenv("OPENAI_API_KEY") else "not configured · manual entry and dashboard remain available"))
-    st.caption("Put OPENAI_API_KEY in the project's .env file, then reload the page. The key is never displayed or stored in SQLite. AI model: gpt-5.4-mini. Extraction is sent only when you press its button.")
+    st.caption(f"Put OPENAI_API_KEY in the project's .env file, then reload the page. The key is never displayed or stored in SQLite. AI model: {MODEL}; reasoning: {REASONING_EFFORT}. Extraction is sent only when you send a message or press Send screenshots.")
     st.subheader("Dated valuation exchange rates")
     st.caption("Enter USD per 1 unit of quote currency for the exact price date. Execution FX belongs on each transaction. Historical charts require rates for every foreign price session. No rate is silently carried forward.")
     with st.form("fx"):
@@ -55,4 +56,5 @@ def render():
             st.error(f"Restore failed: {exc}")
     st.subheader("Accounting conventions")
     st.write("Buy fees enter acquisition cost; sale fees reduce proceeds; dividend fees reduce income; standalone fees are subtracted once. Total fees is an informational total and is not subtracted again. Split ratios change quantities while preserving total cost basis.")
+    st.write("AI imports default blank fees to 0 and blank currency to USD. Dividends default to reinvestment in the same stock: the net dividend buys fractional shares and adds the same amount to cost basis. Closing-price estimates require the estimate option and are labeled in the preview and saved notes. Disable automatic reinvestment if the broker supplies separate BUY rows.")
     st.write("No cash ledger, deposits, withdrawals, margin, short sales, options or tax calculations. Position unrealized return divides by remaining cost basis. No cash-flow-adjusted portfolio return is presented. Use broker statements to verify transaction facts and corporate actions.")

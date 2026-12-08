@@ -33,7 +33,7 @@ Copy-Item .env.example .env
 notepad .env
 ```
 
-Set `OPENAI_API_KEY=your-key` and reload the page. The local `.env` is reread on each application run and overrides an older key in the running process. The dashboard, accounting, manual entry, CSV and backups work without a key. AI extraction requires API access to **gpt-5.4-mini**. No paid API request is made automatically on launch or refresh. Authentication failures, missing model access, exhausted quota and network failures show distinct messages without displaying the key.
+Set `OPENAI_API_KEY=your-key` and reload the page. The local `.env` is reread on each application run and overrides an older key in the running process. The dashboard, accounting, manual entry, CSV and backups work without a key. AI extraction uses **gpt-5.4 with medium reasoning**, including for screenshots and follow-up corrections. This favors recognition and instruction following over the mini model's lower cost and latency; the request timeout is 120 seconds. The active model is shown on AI Transaction Entry and in Settings. No paid API request is made automatically on launch or refresh. Authentication failures, missing model access, exhausted quota and network failures show distinct messages without displaying the key.
 
 ## Daily workflow
 
@@ -41,7 +41,7 @@ Set `OPENAI_API_KEY=your-key` and reload the page. The local `.env` is reread on
 2. **Open Positions:** sortable quantities, USD average costs, price, basis, values, P&L, unrealized return, lifetime realized P&L, daily local-currency price change and allocation.
 3. **Closed Positions:** currently closed securities and their permanent lifetime realized results. A repurchased ticker returns to Open Positions and keeps its earlier realized results.
 4. **Transaction History:** manual entry, CSV import/export, individual corrections/deletions and before/after audit history.
-5. **AI Transaction Entry:** English/Hebrew text, uploaded images and clipboard screenshot paste. Answer clarification questions conversationally or edit the extraction table, then validate and review the confirmation table.
+5. **AI Transaction Entry:** English/Hebrew chat, uploaded images and clipboard screenshot paste. The composer stays pinned at the bottom while scrolling, opening panels or toggling options. Reply to feedback with corrections; the draft and confirmation preview update automatically. Manual table editing remains optional.
 6. **Settings:** dated quote FX rates, database backup/restore, configuration status and accounting conventions.
 
 Market prices refresh on a new browser session, ledger change, or **Refresh market data**. Historical data refreshes at most once per UTC date unless forced or the requested history extends earlier. Network failures use persistent cached prices when available and show warnings. Unknown prices leave aggregate market value and P&L unavailable; they never become zero. Daily bars can be delayed or intraday, and are not guaranteed real time. Check the displayed session date, particularly outside trading hours.
@@ -52,7 +52,7 @@ New tickers are validated as stocks/ETFs through market data before saving. This
 
 ### Manual and CSV entry
 
-Enter execution facts from your broker. Trade **gross total** is quantity × execution price, **excluding fees**. Dividend total is gross income; its fees can include explicitly recorded withholding. A standalone fee uses `total_value` with `fees=0`. Splits use only `split_ratio`, with zero gross amount and fees.
+Enter execution facts from your broker. Trade **gross total** is quantity × execution price, **excluding fees**. Dividend total is gross income; its fees can include explicitly recorded withholding. Dividends default to reinvestment in the same stock: enter either the additional share quantity or the reinvestment price, and the other is derived from income after fees. Uncheck reinvestment when the broker records a separate BUY or the dividend stays in cash. A standalone fee uses `total_value` with `fees=0`. Splits use only `split_ratio`, with zero gross amount and fees.
 
 Every batch opens an editable preview. Uncheck **Keep** to remove a row, acknowledge possible duplicates, confirm its facts, then press **Confirm and save**. Validation and ledger replay run before the atomic SQLite insert. A saved batch token cannot be replayed into a second insert. Legitimate identical trades can be saved after reviewing the duplicate warning; colliding transaction IDs cannot.
 
@@ -72,7 +72,19 @@ Corrections preserve transaction ID and creation time, update modification time,
 
 Example: `On December 3, 2026 I bought 10 shares of MSFT at $480 and sold 5 shares of ASTS at $65 through Blink. Both were in USD and each had $0 fees.`
 
-The Responses API returns a predefined Pydantic extraction schema. Missing financial facts remain null and require clarification. The model cannot insert records or calculate authoritative portfolio results. Company names produce candidate symbols; ambiguous classes such as GOOG/GOOGL require a choice. The final ticker is market-validated. Relative dates use the current Asia/Jerusalem datetime supplied with the request.
+Type in the bottom chat input and press Send, or use **Send screenshots** after reviewing uploaded images. Messages and feedback remain visible throughout the current browser session, including after option changes and saving. Replies such as `the second row is a sale`, `remove the last row` or answers to clarification questions update the current unsaved batch. Follow-ups include this batch's conversation, its latest edited draft, import options and the previously reviewed screenshots. A valid batch opens its confirmation preview automatically; you must still explicitly confirm before anything is saved. You can also request dividend option changes in chat. Toggling options never makes an AI request by itself.
+
+**New chat / start over** clears the active conversation, draft and attachment selection. Saving completes that batch, retains the visible conversation, and starts a fresh context for the next message so earlier saved transactions are not extracted again. Chat transcripts are session-only; saved transactions retain their original input and processed screenshot references as before.
+
+The Responses API returns a predefined Pydantic extraction schema. **Blank or omitted fees default to 0 and blank or omitted currency defaults to USD**, including when an extraction table cell is cleared. Explicit fees and currencies are preserved; non-USD rows still require execution FX. Other missing financial facts remain null and require clarification. The model cannot insert records or calculate authoritative portfolio results. Company names produce candidate symbols; ambiguous classes such as GOOG/GOOGL require a choice. The final ticker is market-validated. Relative dates use the current Asia/Jerusalem datetime supplied with the request.
+
+**Automatically reinvest dividends in the same stock** is enabled by default in AI entry. Actual reinvestment quantity or price is used when supplied. If a screenshot has only the dividend amount, enable **Estimate missing dividend reinvestment details using that day's closing price** to derive fractional shares from that exact date's historical close. Estimates are labeled prominently in the confirmation preview and saved notes. No current price, neighboring trading day or invented execution price is substituted when that close is unavailable, and quote/dividend currencies must match. Leave the estimate option off to require actual broker reinvestment details. Disable automatic reinvestment when separate broker BUY rows already record the shares, to avoid counting them twice. Existing saved cash dividends remain unchanged.
+
+For screenshot histories, local code first looks for a unique same-stock reinvestment BUY already present in the batch or ledger within seven calendar days. Its cost must fit the net dividend, with a remainder within the displayed fractional-share increment and at most 0.10 currency unit. A match keeps the actual dividend and purchase as separate dated records, adds shares only through the BUY, and notes any cash remainder. Multiple possible matches require clarification. Larger unrelated purchases are not matched; disabling automatic reinvestment remains available for other broker workflows.
+
+Broker transaction-history tables with completed cash movements count as execution evidence; deposits, withdrawals and cash balances are excluded. Empty fee columns use 0. For screenshot prices identified as rounded averages, a discrepancy explained by the displayed price precision is reconciled by deriving the unit price from gross amount / shares. If the model leaves precision unknown, the same bounded check applies to prices displayed with two or more decimal places. The original average is retained in notes; larger discrepancies, unknown coarse prices and explicitly exact execution prices still require correction. Validation feedback identifies the row and ticker with a plain explanation, without Pydantic internals or source payloads. The model must not invent reinvestment BUY rows or guess ambiguous cells; missing reinvestment details require actual facts or an authorized closing-price estimate.
+
+Hebrew screenshots use the second column from the left for fees and the leftmost column for cash balance. Extraction returns the raw fee-cell text and optional balance as temporary alignment evidence. A visibly blank fee cell enforces zero fees; a signed expense such as `-1.50` becomes a positive fee of `1.50`. A nonzero extracted fee equal to the cash balance is flagged for clarification. These evidence fields are discarded before ledger storage. An explicit user fee correction supersedes the old image evidence.
 
 `All my shares` is resolved by local ledger replay **at the execution timestamp**, including earlier draft transactions and splits. Later purchases do not increase the quantity available for that earlier sale. This resolved quantity is shown before confirmation. FIFO is pooled by ticker across brokers; this app does not model separate broker subaccounts.
 
@@ -91,10 +103,14 @@ Buy cost = gross purchase value + buy fees
 Realized P&L = gross sale proceeds - sell fees - FIFO cost consumed
 Unrealized P&L = current open holdings value - remaining FIFO cost
 Net dividend income = gross dividends - dividend fees/withholding
+Reinvested dividend shares = net dividend income / reinvestment price
+Reinvested dividend cost basis added = net dividend income (converted to USD)
 Total lifetime P&L = realized + unrealized + net dividends - standalone fees
 ```
 
 **Total fees is informational and is not subtracted again.** Purchase fees in unsold lots remain in basis. A $10,000 investment sold for $5,000 leaves a permanent $5,000 realized loss; adding a separate $1,000 unrealized gain yields lifetime P&L of -$4,000.
+
+A reinvested DIVIDEND keeps gross income and fees on the dividend record and uses its `quantity` and `price` for the added shares. It creates a FIFO lot in the same ticker with net income as its cost. Income is counted once; later sales consume this lot normally, and subsequent splits adjust its shares. Cash dividends have no quantity or price. These records round-trip through CSV, backup and restore without a database migration.
 
 Record every stock split as an explicit **SPLIT** transaction on its effective date, before trades that use the new share count. Set ratio to **new shares / old shares**: `4` for 4-for-1, `0.1` for a 1-for-10 reverse split. Each lot's quantity changes, while its total cost remains unchanged. Example: buy 10 × $100, split 4-for-1, sell 40 × $30 → realized profit $200. Fractional shares and reverse splits are supported. Cash-in-lieu is not synthesized; record the broker's actual fractional disposal separately.
 

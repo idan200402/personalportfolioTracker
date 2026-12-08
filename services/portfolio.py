@@ -94,6 +94,9 @@ def replay(transactions: Iterable[Transaction], as_of: datetime | None = None) -
             elif tx.type == T.DIVIDEND:
                 state.dividends += gross - fee
                 p.dividends += gross - fee
+                if tx.quantity is not None:
+                    p.ever_held = True
+                    p.lots.append(Lot(tx.quantity, gross - fee))
             elif tx.type == T.FEE:
                 state.standalone_fees += gross
                 state.total_fees += gross

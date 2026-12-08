@@ -78,3 +78,42 @@ render()
         app = AppTest.from_string(script, default_timeout=20).run()
     assert not app.exception
     assert [m.value for m in app.metric][3] == "$-4,000.00"
+
+
+def test_screenshot_defaults_and_opt_in_dividend_estimate_reach_confirmation(tmp_path):
+    from database import Repository
+    repo = Repository(tmp_path / "ai-defaults.db")
+    script = f"""
+import streamlit as st
+from database import Repository
+from models.extraction import DraftTransaction, ExtractionResult
+from services.market_data import MarketDataService
+from tests.test_market_data import FakeMarket
+from pages.ai_entry import render
+repo = Repository({str(repo.path)!r})
+st.session_state.context = dict(repo=repo, market=MarketDataService(repo, FakeMarket()))
+if 'initialized' not in st.session_state:
+    st.session_state.ai_draft = ExtractionResult(transactions=[
+        DraftTransaction(ticker='TEST', type='BUY', executed_at='2025-01-01', quantity='1', price='42',
+                         fees=None, currency=None, execution_status='executed'),
+        DraftTransaction(ticker='TEST', type='DIVIDEND', executed_at='2025-01-01', total_value='5.89',
+                         fees=None, currency=None, execution_status='executed')], questions=[])
+    st.session_state.ai_source = 'screenshot'
+    st.session_state.ai_original = 'history.png'
+    st.session_state.initialized = True
+render()
+"""
+    app = AppTest.from_string(script, default_timeout=15).run()
+    assert not app.exception
+    next(c for c in app.checkbox if c.label.startswith("Estimate missing dividend")).check().run()
+    next(b for b in app.button if b.label == "Validate draft and open confirmation preview").click().run()
+    assert not app.exception and not app.error
+    assert any("ESTIMATED dividend reinvestment" in w.value for w in app.warning)
+    assert repo.list_transactions() == []
+    next(c for c in app.checkbox if c.label.startswith("I confirm these executed")).check().run()
+    next(b for b in app.button if b.label == "Confirm and save").click().run()
+    assert not app.exception and not app.error
+    saved = repo.list_transactions()
+    assert len(saved) == 2
+    assert all(t.fees == 0 and t.currency == "USD" for t in saved)
+    assert saved[1].type == "DIVIDEND" and saved[1].quantity > 0

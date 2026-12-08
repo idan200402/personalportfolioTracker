@@ -121,3 +121,38 @@ def test_dividend_and_symbol_fee_contribute_without_an_open_lot():
     result = valuation(state, {})
     assert result["total_pnl"] == 8
     assert result["rows"][0]["contribution"] == 8
+
+
+def test_reinvested_dividend_adds_shares_and_basis_and_counts_income_once():
+    dividend = tx("DIVIDEND", day=2, total_value=D("12"), fees=D("2"))
+    dividend = Transaction.model_validate({**dividend.model_dump(), "quantity": D("0.1"), "price": D("100")})
+    trades = [tx(quantity="1", price="100"), dividend]
+    state = replay(trades)
+    assert state.positions["TEST"].quantity == D("1.1")
+    assert state.positions["TEST"].cost == 110
+    assert valuation(state, {"TEST": D("100")})["total_pnl"] == 10
+    state = replay(trades + [tx("SELL", day=3, quantity="1.1", price="100")])
+    assert state.realized == 0 and state.dividends == 10 and state.total_fees == 2
+    assert valuation(state, {})["total_pnl"] == 10
+
+
+def test_reinvested_dividend_participates_in_splits_and_history():
+    from datetime import date
+    dividend = tx("DIVIDEND", day=2, total_value=D("10"))
+    dividend = Transaction.model_validate({**dividend.model_dump(), "quantity": D("0.1"), "price": D("100")})
+    trades = [tx(quantity="1", price="100"), dividend, tx("SPLIT", day=3, split_ratio=D("2"))]
+    state = replay(trades)
+    assert state.positions["TEST"].quantity == D("2.2")
+    assert state.positions["TEST"].cost == 110
+    prices = {"TEST": {date(2025, 1, 1): D("100"), date(2025, 1, 2): D("100"), date(2025, 1, 3): D("50")}}
+    result = historical_series(trades, prices, date(2025, 1, 3))
+    assert [r["market_value"] for r in result] == [100, 110, 110]
+    assert [r["total_pnl"] for r in result] == [0, 10, 10]
+
+
+@pytest.mark.parametrize("quantity,price", [(None, "100"), ("0.1", None), ("-0.1", "100"),
+                                          ("0.1", "0"), ("1", "100")])
+def test_invalid_reinvested_dividends_are_rejected(quantity, price):
+    dividend = tx("DIVIDEND", total_value=D("10"))
+    with pytest.raises(ValueError):
+        Transaction.model_validate({**dividend.model_dump(), "quantity": quantity, "price": price})

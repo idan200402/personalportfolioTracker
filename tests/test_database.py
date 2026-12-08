@@ -57,3 +57,17 @@ def test_invalid_restore_preserves_live_data(tmp_path):
     with pytest.raises(Exception):
         repo.restore_bytes(b"not a database")
     assert len(repo.list_transactions()) == 1
+
+
+def test_reinvested_dividend_survives_restart_csv_and_backup(tmp_path):
+    repo = Repository(tmp_path / "dividend.db")
+    dividend = Transaction(type="DIVIDEND", ticker="TEST", executed_at="2025-01-02",
+        total_value="5.89", fees="0.89", quantity="0.05", price="100")
+    repo.insert_batch([dividend], "reinvestment")
+    repo = Repository(repo.path)
+    assert replay(repo.list_transactions()).positions["TEST"].quantity == D("0.05")
+    assert Transaction.model_validate(read_csv(repo.export_csv())[0]) == dividend
+    backup = repo.backup_bytes()
+    repo.delete(dividend.id, dividend.modified_at)
+    repo.restore_bytes(backup)
+    assert repo.list_transactions() == [dividend]

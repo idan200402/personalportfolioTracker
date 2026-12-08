@@ -57,3 +57,14 @@ def test_historical_cache_and_dated_fx(tmp_path):
     assert market.fx("ILS", date(2025, 1, 1)) == Decimal("0.25")
     assert market.fx("ILS", date(2025, 1, 2)) is None
     assert normalize_currency("GBp") == ("GBP", Decimal("0.01"))
+
+
+def test_dividend_price_estimate_requires_exact_date_and_currency(tmp_path):
+    import pytest
+    market = MarketDataService(Repository(tmp_path / "dividend.db"), FakeMarket())
+    price, note = market.dividend_reinvestment_price("TEST", date(2025, 1, 1), "USD")
+    assert price == 42 and "ESTIMATED" in note and "2025-01-01" in note
+    with pytest.raises(ValueError, match="no closing price"):
+        market.dividend_reinvestment_price("TEST", date(2025, 1, 2), "USD")
+    with pytest.raises(ValueError, match="currency"):
+        market.dividend_reinvestment_price("TEST", date(2025, 1, 1), "EUR")

@@ -94,9 +94,19 @@ class Transaction(BaseModel):
                 raise ValueError("SPLIT requires a positive new/old ratio other than 1")
             if self.quantity is not None or self.price is not None or self.total_value or self.fees:
                 raise ValueError("Splits change share count only; record cash-in-lieu separately")
+        elif self.type == TransactionType.DIVIDEND:
+            if self.split_ratio is not None:
+                raise ValueError("Split ratio is only valid on SPLIT")
+            if self.quantity is not None or self.price is not None:
+                if (self.quantity is None or self.quantity <= 0
+                        or self.price is None or self.price <= 0):
+                    raise ValueError("Reinvested dividends require positive share quantity and reinvestment price")
+                net = self.total_value - self.fees
+                if net <= 0 or abs(net - self.quantity * self.price) > Decimal("0.01"):
+                    raise ValueError("Reinvested shares times price must equal dividend income after fees (within 0.01)")
         else:
             if self.quantity is not None or self.price is not None or self.split_ratio is not None:
-                raise ValueError("DIVIDEND/FEE use total_value, without quantity, price or split ratio")
+                raise ValueError("FEE uses total_value, without quantity, price or split ratio")
             if self.type == TransactionType.FEE and self.fees:
                 raise ValueError("Standalone fee amount goes in total_value; fees must be zero")
         return self

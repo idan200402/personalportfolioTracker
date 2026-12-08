@@ -168,6 +168,20 @@ class MarketDataService:
         stored = self.repo.cache_get("fx", f"{currency}:{day.isoformat()}")
         return Decimal(stored["rate"]) if stored else None
 
+    def dividend_reinvestment_price(self, ticker, day: date, currency):
+        """Opt-in estimate using the exact day's unadjusted close, never today's price."""
+        histories, _ = self.histories({ticker: day})
+        history = histories.get(ticker)
+        value = history.prices.get(day.isoformat()) if history else None
+        if value is None:
+            raise ValueError(f"{ticker}: no closing price on {day.isoformat()}; provide the actual reinvestment quantity or price")
+        if history.currency != currency:
+            raise ValueError(f"{ticker}: closing-price currency {history.currency} differs from dividend currency {currency}; provide actual reinvestment details")
+        price = Decimal(value)
+        if not price.is_finite() or price <= 0:
+            raise ValueError(f"{ticker}: invalid dividend reinvestment closing price")
+        return price, f"ESTIMATED dividend reinvestment using {ticker} closing price {price} {currency} on {day.isoformat()}; actual broker execution may differ."
+
     def set_fx(self, currency, day, rate):
         rate = Decimal(str(rate))
         if not rate.is_finite() or rate <= 0:
