@@ -92,6 +92,74 @@ def test_defaults_also_apply_to_preexisting_drafts():
     assert not issues and txs[0].fees == 0 and txs[0].currency == "USD"
 
 
+@pytest.mark.parametrize("source", ["screenshot", "natural_language"])
+@pytest.mark.parametrize("blank", [None, "", "  "])
+@pytest.mark.parametrize("kind,ticker,quantity,total", [
+    ("BUY", "HACK", "18.108", "2499.99"),
+    ("BUY", "MSFT", "0.0144", "6.34"),
+    ("SELL", "NOW", "61.3986", "4972.66"),
+    ("BUY", "NOW", "61.3986", "4999.99"),
+    ("SELL", "NOW", "66.2043", "5363.21"),
+])
+def test_trade_price_is_derived_from_screenshot_quantities_and_gross(source, blank, kind, ticker, quantity, total):
+    from decimal import Decimal
+    row = DraftTransaction(ticker=ticker, type=kind, executed_at="2025-01-02",
+        quantity=quantity, price=blank, total_value=total, fees="1.25", execution_status="executed")
+    existing = [tx(ticker=ticker)] if kind == "SELL" else []
+    txs, issues = resolve_drafts(ExtractionResult(transactions=[row], questions=[]), existing, source, "input")
+    assert not issues and len(txs) == 1
+    trade = txs[0]
+    assert trade.quantity == Decimal(quantity) and trade.total_value == Decimal(total)
+    assert abs(trade.price * trade.quantity - trade.total_value) < Decimal("1e-20")
+    assert trade.fees == Decimal("1.25") and "Unit price derived from gross amount" in trade.notes
+    assert row.price == blank  # Derivation must not turn a source fact into a supplied price.
+
+
+def test_trade_quantity_is_derived_from_gross_and_exact_price():
+    from decimal import Decimal
+    row = draft().model_copy(update={"quantity": None, "price": "400", "total_value": "6.34", "fees": "1"})
+    txs, issues = resolve_drafts(ExtractionResult(transactions=[row], questions=[]), [], "natural_language", "input")
+    assert not issues and txs[0].quantity == Decimal("0.01585")
+    assert "Share quantity derived" in txs[0].notes
+
+
+@pytest.mark.parametrize("price,rounded", [("0", False), ("400", True)])
+def test_missing_quantity_cannot_be_derived_from_zero_or_rounded_price(price, rounded):
+    row = draft().model_copy(update={"quantity": None, "price": price, "price_is_rounded": rounded, "total_value": "6.34"})
+    txs, issues = resolve_drafts(ExtractionResult(transactions=[row], questions=[]), [], "screenshot", "input")
+    assert not txs and "actual share quantity" in issues[0]
+
+
+@pytest.mark.parametrize("changes", [
+    {"quantity": "0"}, {"quantity": "-1"}, {"quantity": "NaN"},
+    {"quantity": "Infinity"}, {"quantity": "not-a-number"},
+    {"total_value": "-1"}, {"total_value": "NaN"}, {"total_value": "Infinity"},
+])
+def test_invalid_source_values_do_not_produce_a_derived_price(changes):
+    row = draft().model_copy(update={"price": None, "total_value": "100", **changes})
+    txs, issues = resolve_drafts(ExtractionResult(transactions=[row], questions=[]), [], "screenshot", "input")
+    assert not txs and len(issues) == 1
+
+
+def test_derived_price_is_recomputed_when_gross_is_corrected():
+    row = draft().model_copy(update={"price": None, "quantity": "2", "total_value": "100"})
+    result = ExtractionResult(transactions=[row], questions=[])
+    first, issues = resolve_drafts(result, [], "screenshot", "input")
+    assert not issues and first[0].price == 50
+    row.total_value = "120"
+    second, issues = resolve_drafts(result, [], "screenshot", "input")
+    assert not issues and second[0].price == 60
+
+
+def test_all_shares_resolves_quantity_before_deriving_price_from_gross():
+    from decimal import Decimal
+    sell = draft().model_copy(update={"ticker": "TEST", "type": "SELL", "quantity": None,
+        "quantity_mode": "all", "price": None, "total_value": "1000", "executed_at": "2025-01-03"})
+    existing = [tx(quantity="0.5"), tx("SPLIT", day=2, split_ratio=Decimal(4)), tx(day=4)]
+    txs, issues = resolve_drafts(ExtractionResult(transactions=[sell], questions=[]), existing, "natural_language", "input")
+    assert not issues and txs[0].quantity == 2 and txs[0].price == 500
+
+
 @pytest.mark.parametrize("rounded", [True, None])
 @pytest.mark.parametrize("ticker,quantity,price,total", [
     ("NOW", "26.6019", "120.52", "3205.99"),

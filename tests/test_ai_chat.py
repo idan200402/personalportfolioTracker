@@ -157,3 +157,29 @@ st.session_state.ai_images = {'old': b'old-image'}
         assert "ai_images" not in app.session_state
         assert "ai_draft" not in app.session_state
         assert app.session_state["ai_upload_version"] == 1
+
+
+def test_existing_draft_with_blank_price_opens_preview_without_another_ai_request(chat):
+    from decimal import Decimal
+    repo, create = chat
+    original = ExtractionResult(transactions=[DraftTransaction(ticker="MSFT", type="BUY",
+        executed_at="2025-01-02", quantity="0.0144", total_value="6.34", execution_status="executed")],
+        questions=["Please provide price"])
+    app = create(f"""
+st.session_state.ai_draft = ExtractionResult.model_validate_json({original.model_dump_json()!r})
+st.session_state.ai_source = 'screenshot'
+st.session_state.ai_issues = ['Row 1 (MSFT): please provide price']
+""")
+    with patch("services.ai_parser.AIParser.extract", side_effect=AssertionError("Unexpected API call")):
+        next(b for b in app.button if b.label == "Validate draft and open confirmation preview").click().run()
+        assert_pinned(app)
+        assert not app.error
+        assert repo.list_transactions() == []
+        row = app.session_state["pending"]["rows"][0]
+        assert row["total_value"] == "6.34"
+        assert abs(Decimal(row["price"]) * Decimal(row["quantity"]) - Decimal("6.34")) < Decimal("1e-20")
+        next(c for c in app.checkbox if c.label.startswith("I confirm these executed")).check().run()
+        next(b for b in app.button if b.label == "Confirm and save").click().run()
+        assert_pinned(app)
+        saved = repo.list_transactions()
+        assert len(saved) == 1 and saved[0].price == Decimal(row["price"])

@@ -87,6 +87,12 @@ GOOGL); ask which class. A symbol is only a candidate pending market-data valida
 For 'all my shares' use quantity_mode=all, leave quantity null; local code resolves it.
 total_value means GROSS quantity times execution price, excluding fees; if the source
 only gives a net total ask for clarification. For dividends it is gross dividend income.
+For BUY/SELL, any two of quantity, unit price and gross total_value are sufficient.
+Leave the missing field null for local code to derive; do not ask the user for it.
+In particular, when quantity and gross total_value are known, no execution price
+is needed from the user: local code divides gross total_value by quantity. Preserve
+all supplied values so conflicting facts can still be checked. A rounded average
+price cannot determine an exact missing share quantity; ask for the actual shares.
 For a reinvested dividend, quantity and price are the actual additional shares and
 their execution price, when shown. If either is missing leave it null; local code
 can derive it from the net dividend amount and the other field. Never invent a

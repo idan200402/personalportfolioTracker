@@ -1,12 +1,39 @@
 """Deterministic draft resolution, validation, and non-blocking duplicate warnings."""
 from datetime import datetime
-from decimal import Decimal
+from decimal import Decimal, localcontext
 
 from models.extraction import ExtractionResult
 from models.transaction import LOCAL_TZ, Transaction
 from models.validation import validation_message
 from services.portfolio import replay
 from services.reinvestment import NOTE_PREFIX, local_day, matching_purchase
+
+
+def _complete_trade_values(data, *, price_is_rounded):
+    """Derive one missing trade value from source facts, without including fees."""
+    values = {key: Decimal(data[key]) if data[key] is not None else None
+              for key in ("quantity", "price", "total_value")}
+    for key, value in values.items():
+        if value is not None and (not value.is_finite() or value < 0 or (key == "quantity" and value == 0)):
+            raise ValueError(f"{key} must be finite and {'positive' if key == 'quantity' else 'nonnegative'}")
+    shares, price, gross = (values[key] for key in ("quantity", "price", "total_value"))
+    with localcontext() as ctx:
+        ctx.prec = 40
+        if shares is None:
+            if not price or price_is_rounded is True:
+                raise ValueError("provide the actual share quantity; it cannot be derived from a zero or rounded price")
+            data["quantity"] = str(gross / price)
+            note = f"Share quantity derived from gross amount {gross} / unit price {price}."
+        elif price is None:
+            data["price"] = str(gross / shares)
+            note = f"Unit price derived from gross amount {gross} / shares {shares}."
+        elif gross is None:
+            data["total_value"] = str(shares * price)
+            note = ""
+        else:
+            note = ""
+    if note:
+        data["notes"] = "\n".join(filter(None, [data["notes"], note]))
 
 
 def resolve_drafts(result: ExtractionResult, existing, source, original_input, *,
@@ -32,13 +59,17 @@ def resolve_drafts(result: ExtractionResult, existing, source, original_input, *
         # Normalize again for pre-existing/session drafts and programmatic copies.
         data["fees"] = data["fees"] if data["fees"] and data["fees"].strip() else "0"
         data["currency"] = (data["currency"] or "USD").strip().upper() or "USD"
+        for key in ("quantity", "price", "total_value"):
+            if isinstance(data[key], str) and not data[key].strip():
+                data[key] = None
         missing = [k for k in ("type", "executed_at") if data[k] is None]
         if draft.type != "FEE" and not draft.ticker:
             missing.append("ticker" + (f" ({', '.join(draft.ticker_candidates)})" if draft.ticker_candidates else ""))
         if draft.type in ("BUY", "SELL"):
-            missing += [k for k in ("price",) if data[k] is None]
-            if draft.quantity_mode != "all" and draft.quantity is None:
-                missing.append("quantity")
+            known = sum(data[k] is not None for k in ("price", "total_value"))
+            known += data["quantity"] is not None or draft.quantity_mode == "all"
+            if known < 2:
+                missing.append("any two of quantity, price and gross total_value")
         elif draft.type in ("DIVIDEND", "FEE") and draft.total_value is None:
             missing.append("gross total_value")
         elif draft.type == "SPLIT" and draft.split_ratio is None:
@@ -63,8 +94,8 @@ def resolve_drafts(result: ExtractionResult, existing, source, original_input, *
                 if position is None or not position.quantity:
                     raise ValueError("no locally recorded shares are available at that date")
                 data["quantity"] = str(position.quantity)
-            if draft.type in ("BUY", "SELL") and data["total_value"] is None:
-                data["total_value"] = str(Decimal(data["quantity"]) * Decimal(data["price"]))
+            if draft.type in ("BUY", "SELL"):
+                _complete_trade_values(data, price_is_rounded=draft.price_is_rounded)
             if draft.type == "SPLIT":
                 data["total_value"] = data["total_value"] or "0"
             for key in ("company_name", "exchange", "broker", "broker_reference", "notes"):

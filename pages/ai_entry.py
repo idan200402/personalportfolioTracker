@@ -155,6 +155,7 @@ def render():
     st.info("When you send a message, only this batch's chat, current draft and reviewed screenshots are sent to OpenAI. Screenshots remain available for follow-up replies. Your database and portfolio history are never sent. Nothing is saved until you confirm the preview.")
     with st.expander("Import options", expanded=False):
         st.caption("Blank fees = 0; blank currency = USD. Fees reduce net profit or increase loss.")
+        st.caption("For trades, quantity and gross total are enough to calculate the unit price. Gross total excludes fees.")
         reinvest = st.checkbox("Automatically reinvest dividends in the same stock", key="ai_reinvest_dividends",
             help="Adds fractional shares and their cost basis to the dividend record. Turn this off if your broker lists reinvestments as separate BUY rows, to avoid counting the shares twice.")
         estimate = st.checkbox("Estimate missing dividend reinvestment details using that day's closing price", key="ai_estimate_dividends",
@@ -190,7 +191,7 @@ def render():
     current_draft = draft
     if draft and st.session_state.get("pending", {}).get("origin") != "ai":
         with st.expander("Current extraction draft · optional manual edits", expanded=True):
-            st.caption("You can request every correction in the chat below. Manual table edits are optional. Blank fees default to 0 and blank currency to USD. Execution status must be executed.")
+            st.caption("You can request every correction in the chat below. Manual table edits are optional. Blank fees default to 0 and blank currency to USD. Trade prices are calculated from gross total / quantity when missing. Execution status must be executed.")
             rows = []
             for d in draft.transactions:
                 row = d.model_dump()
